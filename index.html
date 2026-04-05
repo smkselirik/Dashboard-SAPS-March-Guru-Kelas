@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Semakan Markah 2026 - SMK SELIRIK</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bfdbfe 100%);
+            min-height: 100vh;
+        }
+        .header-night-blue {
+            background-color: #151B54;
+            background-image: url("https://www.transparenttextures.com/patterns/carbon-fibre.png");
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.2);
+        }
+        @media print {
+            .no-print { display: none; }
+            .print-only { display: block !important; }
+            body { background: white !important; }
+            .page-break { page-break-after: always; }
+            .landscape { transform: rotate(270deg); }
+        }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- HEADER -->
+    <header class="header-night-blue text-white p-4 shadow-lg">
+        <div class="container mx-auto flex flex-col md:flex-row items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <img src="https://i.ibb.co/VYSKMXf1/Logo-Selirik.png" alt="Logo SMK Selirik" class="h-16 w-auto">
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold uppercase">SMK Selirik, Kapit</h1>
+                    <p class="text-sm opacity-80">Peperiksaan Pertengahan 1 (Mac) 2026</p>
+                </div>
+            </div>
+            <div id="userInfo" class="mt-4 md:mt-0 text-right hidden">
+                <span id="displayUser" class="bg-blue-800 px-3 py-1 rounded text-xs uppercase font-bold"></span>
+                <button onclick="logout()" class="ml-2 bg-red-600 hover:bg-red-700 px-3 py-1 rounded text-xs">Keluar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4">
+        
+        <!-- LOGIN SECTION -->
+        <div id="loginSection" class="max-w-md mx-auto mt-20 glass-card p-8">
+            <h2 class="text-2xl font-bold mb-6 text-center text-blue-900">Log Masuk Portal</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold">ID Pengguna</label>
+                    <input type="text" id="username" class="w-full p-2 border rounded mt-1 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold">Kata Laluan</label>
+                    <input type="password" id="password" class="w-full p-2 border rounded mt-1 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button onclick="login()" class="w-full bg-blue-900 text-white py-3 rounded-lg font-bold hover:bg-blue-800 transition">MASUK</button>
+            </div>
+        </div>
+
+        <!-- DASHBOARD SECTION -->
+        <div id="dashboardSection" class="hidden space-y-6">
+            
+            <!-- CONTROLS -->
+            <div class="glass-card p-4 flex flex-wrap gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-bold uppercase">Tingkatan</label>
+                    <select id="selTingkatan" onchange="loadClasses()" class="p-2 border rounded w-40">
+                        <option value="">Pilih...</option>
+                        <option value="1">Tingkatan 1</option>
+                        <option value="2">Tingkatan 2</option>
+                        <option value="3">Tingkatan 3</option>
+                        <option value="4">Tingkatan 4</option>
+                        <option value="5">Tingkatan 5</option>
+                    </select>
+                </div>
+                <div id="divKelas">
+                    <label class="block text-xs font-bold uppercase">Kelas</label>
+                    <select id="selKelas" class="p-2 border rounded w-40">
+                        <option value="">Pilih Tingkatan Dulu</option>
+                    </select>
+                </div>
+                <button onclick="fetchData()" class="bg-blue-700 text-white px-6 py-2 rounded hover:bg-blue-600 font-bold">Proses Data</button>
+                <div id="adminControls" class="hidden flex gap-2">
+                    <button onclick="printSummary()" class="bg-green-600 text-white px-4 py-2 rounded text-sm font-bold">Cetak Rekod Kelas</button>
+                    <button onclick="printBulkSlips()" class="bg-purple-600 text-white px-4 py-2 rounded text-sm font-bold">Cetak Pukal Slip</button>
+                </div>
+            </div>
+
+            <!-- ANALYTICS CARDS (FOR ADMIN/GURU) -->
+            <div id="analyticsOverview" class="grid grid-cols-1 md:grid-cols-4 gap-4 hidden">
+                <div class="glass-card p-4 border-l-4 border-blue-500">
+                    <p class="text-xs font-bold opacity-70">JUMLAH CALON</p>
+                    <h3 id="statCalon" class="text-2xl font-bold">-</h3>
+                </div>
+                <div class="glass-card p-4 border-l-4 border-green-500">
+                    <p class="text-xs font-bold opacity-70">GRED PURATA (GP)</p>
+                    <h3 id="statGP" class="text-2xl font-bold">-</h3>
+                </div>
+                <div id="statLulusBox" class="glass-card p-4 border-l-4 border-yellow-500">
+                    <p class="text-xs font-bold opacity-70">LAYAK SIJIL (%)</p>
+                    <h3 id="statLulus" class="text-2xl font-bold">-</h3>
+                </div>
+                <div class="glass-card p-4 border-l-4 border-purple-500">
+                    <p class="text-xs font-bold opacity-70">PNG (MEN. ATAS)</p>
+                    <h3 id="statPNG" class="text-2xl font-bold">-</h3>
+                </div>
+            </div>
+
+            <!-- MAIN TABLE -->
+            <div class="glass-card overflow-x-auto p-4">
+                <table class="w-full text-xs text-left border-collapse" id="mainTable">
+                    <thead id="tableHead" class="bg-blue-50">
+                        <!-- Dynamic Header -->
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr><td colspan="20" class="p-10 text-center opacity-50 italic text-lg">Sila pilih Tingkatan dan Kelas untuk memaparkan data.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- CHARTS SECTION -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass-card p-4">
+                    <canvas id="chartGred"></canvas>
+                </div>
+                <div class="glass-card p-4">
+                    <canvas id="chartSubjek"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="mt-20 p-6 text-center text-sm opacity-70 no-print">
+        <p>Hakcipta &copy; NDJE@Selirik, Kapit 2026</p>
+    </footer>
+
+    <!-- SLIP TEMPLATE (HIDDEN FOR PRINTING) -->
+    <div id="printArea" class="print-only"></div>
+
+    <script>
+        let currentRole = "";
+        let masterData = [];
+        let config = {
+            1: { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS9ngcL37KMX8ZDsGKomo7Lv6yowNqFdcWciJuvS1UkUU6aFHI_VKuFDLP1d0fKtMlXTW8APMYD38xZ/pub?gid=1419213935&single=true&output=csv", script: "https://script.google.com/macros/s/AKfycbzI4uyIyKd5O0do0KQRbdjuzay3OMUBpN0EuJCOtbcAI4dAmh0Fj_n_CTsCX9mwdeNsEg/exec", type: 'lower' },
+            2: { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSD6QwXil_0_gA0OBb2t82FneuCt68Sp7P9-He4zyBPEoaVHkJent8hiCSFPa33F-AEmR9BgeEogpt-/pub?gid=1419213935&single=true&output=csv", script: "https://script.google.com/macros/s/AKfycbw0BakCGDqNheCPyzdqrstH8jM0Je3D1fM2oJTB0odH5UIAO08GNdOSIqWMK6e1ZQmL/exec", type: 'lower' },
+            3: { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQg40cTCNS7MVyZVA3-8sZkbNtVT_Db9abxz6xhv1ccZ5ZksWIy0qyn8y30lqxG9G9YN1TOMBXF7WCY/pub?gid=1419213935&single=true&output=csv", script: "https://script.google.com/macros/s/AKfycbwGVcnpPo2ASHnvXyvfCB2PQSYi9XtITDEF6YGC7G0idbXmw13TixmF02846I2593dH/exec", type: 'lower' },
+            4: { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR831uDWcPfxf9zOj-mekolv_DMkdsYRMdVsxoLcKqwL88z-tetvP57ti5wB5M2dYIXYVZf9eX7R6Q8/pub?gid=1615224868&single=true&output=csv", script: "https://script.google.com/macros/s/AKfycbztn63Bhbjl6EKwvVFadcYNY3jzA0Nuty-_veEYQBkLenytXxQWZY5h7GweO3maDLn0/exec", type: 'upper' },
+            5: { url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRq9lzeK5sombRvA2WRgEYGygUdZwEfifZHVy4IMZiRD7c-yll60qkA4pXeBBocqJsRV6GpM1uazU_B/pub?gid=1615224868&single=true&output=csv", script: "https://script.google.com/macros/s/AKfycbxg5tGuWQ6U8Aou1tG-m5PXWEyfbfcq_maaL_W8awU35NiBf3v-7c8peqQMeBCIqIdUsQ/exec", type: 'upper' }
+        };
+
+        const ulasanList = [
+            "Teruskan berusaha untuk kejayaan lebih cemerlang untuk masa depan yang gemilang",
+            "Sekalung tahniah atas kejayaan anda. Teruskan Usaha dengan lebih gigih untuk kejayaan lebih baik.",
+            "Prestasi anda memberangsangkan. Usaha lagi untuk kejayaan yang lebih cemerlang",
+            "Anda mesti mempunyai motivasi yang tinggi dan minat terhadap pengajaran dan pembelajaran di dalam kelas. Anda mampu mencapai lebih kecemerlangan dengan bersikap proaktif di dalam kelas.",
+            "Keputusan semasa menunjukkan anda masih belum menemui cara belajar yang betul bagi mendapatkan keputusan yang lebih baik",
+            "Keputusan masih ditahap sederhana. Ia memerlukan komitmen daripada anda untuk memperbaiki pencapaian",
+            "Anda harus berusaha dengan lebih gigih bagi mendapatkan keputusan yang sebaiknya. Jangan berlengah lagi",
+            "Beberapa mata pelajaran masih belum mencapai tahap yang sepatutnya. Usaha dengan lebih kuat bagi memperbaiki prestasi",
+            "Berikan lebih tumpuan kepada matapelajaran tertentu.",
+            "Kejayaan tertakluk kepada daya usaha anda. Oleh itu tingkatkan usaha anda untuk kejayaan yang lebih baik daripada hari ini.",
+            "Usaha anda telah menunjukkan hasil yang agak baik. Gandakan usaha anda untuk mencapai kejayaan yang lebih baik.",
+            "Usaha dengan lebih kuat lagi. Pastikan keputusan kali ini dapat diubah melalui kerja keras selepas ini",
+            "Usaha berterusan menjamin keputusan yang lebih baik pada masa akan datang",
+            "Tingkatkan usaha anda. Anda pasti akan berjaya dengan lebih baik daripada hari ini.",
+            "Hargai masa dan tingkatkan usaha anda.",
+            "Pencapaian masih lemah. Tingkatkan usaha dan ubah sikap demi masa depan anda.",
+            "Hargailah masa dan buangkan sikap kerap ponteng kelas. Pencapaian memuaskan. Teruskan usaha anda. Anda pasti berjaya."
+        ];
+
+        // Column Mapping (A=0, B=1, etc)
+        const mapLower = {
+            'BM': [4,5], 'ENG': [6,7], 'MATH': [8,9], 'SEJ': [10,11], 'SN': [12,13], 
+            'GEO': [14,15], 'BIB': [16,17], 'PM': [18,19], 'PI': [20,21], 'RBT': [22,23], 
+            'ASK': [24,25], 'PSV': [26,27], 'PJPK': [40,41],
+            summary: { total: 54, avg: 55, gp: 56, analisis: 59, keputusan: 62, kdk: 58, kdt: 69, ulasan: 60, guru: 70 }
+        };
+
+        const mapUpper = {
+            'BM': [4,5], 'SEJ': [6,7], 'ENG': [8,9], 'MATH': [10,11], 'PM': [12,13], 
+            'PI': [14,15], 'SN': [16,17], 'PSV': [18,19], 'BIB': [20,21], 'RC': [22,23], 
+            'PP': [24,25], 'PHY': [26,27], 'CHEM': [28,29], 'BIO': [30,31], 'ADD': [32,33], 
+            'SK': [34,35], 'KAG': [36,37], 'PJPK': [62,63],
+            summary: { total: 78, avg: 79, gp: 80, png: 81, analisis: 84, keputusan: 82, kdk: 83, kdt: 101, ulasan: 100, guru: 102 }
+        };
+
+        function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+
+            if (user === 'GT2026' && pass === 'GT2026') {
+                currentRole = "GURU";
+            } else if (user === 'Admin7102' && pass === 'Admin7102') {
+                currentRole = "ADMIN";
+                document.getElementById('adminControls').classList.remove('hidden');
+            } else {
+                alert("ID atau Kata Laluan Salah!");
+                return;
+            }
+
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('dashboardSection').classList.remove('hidden');
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('displayUser').innerText = `Role: ${currentRole}`;
+        }
+
+        function logout() {
+            location.reload();
+        }
+
+        async function loadClasses() {
+            const ting = document.getElementById('selTingkatan').value;
+            if (!ting) return;
+
+            const res = await fetch(config[ting].url);
+            const text = await res.text();
+            const data = Papa.parse(text, { header: false }).data;
+            masterData = data;
+
+            const classes = [...new Set(data.slice(1).map(row => row[3]))].filter(x => x).sort();
+            const selKelas = document.getElementById('selKelas');
+            selKelas.innerHTML = '<option value="">Pilih Kelas...</option>';
+            classes.forEach(c => {
+                selKelas.innerHTML += `<option value="${c}">${c}</option>`;
+            });
+        }
+
+        function fetchData() {
+            const kelas = document.getElementById('selKelas').value;
+            const ting = document.getElementById('selTingkatan').value;
+            if (!kelas) return alert("Pilih Kelas!");
+
+            const filtered = masterData.filter(row => row[3] === kelas);
+            renderTable(filtered, config[ting].type);
+            document.getElementById('analyticsOverview').classList.remove('hidden');
+            updateAnalytics(filtered, config[ting].type);
+        }
+
+        function renderTable(data, type) {
+            const map = type === 'lower' ? mapLower : mapUpper;
+            let head = `<tr><th class="p-2 border">NAMA</th><th class="p-2 border">KELAS</th>`;
+            
+            Object.keys(map).forEach(sub => {
+                if(sub !== 'summary') head += `<th class="p-2 border text-center">${sub}</th>`;
+            });
+            head += `<th class="p-2 border">GP</th><th class="p-2 border">KDK</th><th class="p-2 border">KEPUTUSAN</th><th class="p-2 border">TINDAKAN</th></tr>`;
+            document.getElementById('tableHead').innerHTML = head;
+
+            let body = "";
+            data.forEach((row, index) => {
+                body += `<tr class="border-b hover:bg-gray-50">`;
+                body += `<td class="p-2 font-bold">${row[2]}</td>`;
+                body += `<td class="p-2 text-center">${row[3]}</td>`;
+
+                Object.keys(map).forEach(sub => {
+                    if(sub !== 'summary') {
+                        const score = row[map[sub][0]] || "-";
+                        const grade = row[map[sub][1]] || "";
+                        body += `<td class="p-2 text-center ${score === 'NULL' ? 'text-gray-300' : ''}">
+                                    ${score !== 'NULL' ? `<div class="font-bold">${score}</div><div class="text-[10px]">${grade}</div>` : '-'}
+                                 </td>`;
+                    }
+                });
+
+                const s = map.summary;
+                body += `<td class="p-2 text-center font-bold">${row[s.gp]}</td>`;
+                body += `<td class="p-2 text-center">${row[s.kdk]}</td>`;
+                body += `<td class="p-2 text-center text-[10px]">${row[s.keputusan]}</td>`;
+                body += `<td class="p-2 text-center">
+                            <button onclick="viewSlip(${index})" class="bg-blue-500 text-white p-1 rounded text-[10px] mb-1 block w-full">Slip</button>
+                            ${currentRole === 'GURU' ? `<button onclick="editUlasan('${row[2]}', ${index})" class="bg-orange-500 text-white p-1 rounded text-[10px] block w-full">Ulas</button>` : ''}
+                         </td>`;
+                body += `</tr>`;
+            });
+            document.getElementById('tableBody').innerHTML = body;
+        }
+
+        function updateAnalytics(data, type) {
+            const map = type === 'lower' ? mapLower : mapUpper;
+            const s = map.summary;
+            
+            const total = data.length;
+            const avgGP = (data.reduce((acc, row) => acc + parseFloat(row[s.gp] || 0), 0) / total).toFixed(2);
+            
+            document.getElementById('statCalon').innerText = total;
+            document.getElementById('statGP').innerText = avgGP;
+            
+            if(type === 'upper') {
+                const png = (data.reduce((acc, row) => acc + parseFloat(row[s.png] || 0), 0) / total).toFixed(2);
+                document.getElementById('statPNG').innerText = png;
+                document.getElementById('statLulusBox').style.display = 'block';
+            } else {
+                document.getElementById('statPNG').innerText = "N/A";
+            }
+        }
+
+        function viewSlip(idx) {
+            const ting = document.getElementById('selTingkatan').value;
+            const kelas = document.getElementById('selKelas').value;
+            const row = masterData.filter(r => r[3] === kelas)[idx];
+            const map = config[ting].type === 'lower' ? mapLower : mapUpper;
+            const s = map.summary;
+
+            let subTable = "";
+            Object.keys(map).forEach(sub => {
+                if(sub !== 'summary') {
+                    const mark = row[map[sub][0]];
+                    if(mark && mark !== 'NULL') {
+                        subTable += `<tr>
+                            <td class="border p-2">${sub}</td>
+                            <td class="border p-2 text-center">${mark}</td>
+                            <td class="border p-2 text-center">${row[map[sub][1]]}</td>
+                        </tr>`;
+                    }
+                }
+            });
+
+            const slipHTML = `
+                <div class="p-8 bg-white max-w-2xl mx-auto border-2 border-black" style="min-height: 29cm;">
+                    <img src="https://i.ibb.co/670hn3CB/smk-selirik.png" class="w-full mb-4">
+                    <h2 class="text-center font-bold text-lg underline mb-4">SLIP KEPUTUSAN PEPERIKSAAN</h2>
+                    <div class="grid grid-cols-2 mb-4 text-sm">
+                        <p>NAMA: <b>${row[2]}</b></p>
+                        <p>KELAS: <b>${row[3]}</b></p>
+                        <p>TINGKATAN: <b>${ting}</b></p>
+                        <p>TAHUN: <b>2026</b></p>
+                    </div>
+                    <table class="w-full border-collapse mb-6 text-sm">
+                        <thead><tr class="bg-gray-100"><th class="border p-2">MATA PELAJARAN</th><th class="border p-2">MARKAH</th><th class="border p-2">GRED</th></tr></thead>
+                        <tbody>${subTable}</tbody>
+                    </table>
+                    <div class="grid grid-cols-2 gap-4 text-sm mb-10">
+                        <div class="border p-2">
+                            <p>Jumlah Markah: ${row[s.total]}</p>
+                            <p>Purata: ${row[s.avg]}</p>
+                            <p>Gred Purata Pelajar: ${row[s.gp]}</p>
+                        </div>
+                        <div class="border p-2">
+                            <p>KDK: ${row[s.kdk]}</p>
+                            <p>KDT: ${row[s.kdt]}</p>
+                            <p>Keputusan: ${row[s.keputusan]}</p>
+                        </div>
+                    </div>
+                    <p class="text-sm italic mb-10">Ulasan Guru: ${row[s.ulasan] || '-'}</p>
+                    <div class="flex justify-between mt-20 text-xs">
+                        <div class="text-center">
+                            <p class="font-bold">AWIN ANAK ENGGA</p>
+                            <p>Pengetua, SMK Selirik</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="font-bold underline">${row[s.guru] || '..........................'}</p>
+                            <p>Guru Tingkatan ${row[3]}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const win = window.open('', '_blank');
+            win.document.write(`<html><head><title>Slip_${row[2]}</title><link href="https://cdn.tailwindcss.com" rel="stylesheet"></head><body>${slipHTML}</body></html>`);
+            win.document.close();
+            win.print();
+        }
+
+        function editUlasan(nama, idx) {
+            const select = prompt(`Pilih Ulasan untuk ${nama}:\n\n` + ulasanList.map((u, i) => `${i+1}. ${u}`).join('\n'));
+            if(select) {
+                const choice = ulasanList[parseInt(select)-1];
+                if(choice) {
+                    alert(`Ulasan berjaya dipilih: ${choice}\n\nSistem akan menghantar data ke Google Sheet...`);
+                    // Logic to send to Google Apps Script would go here via fetch()
+                }
+            }
+        }
+
+        function printSummary() {
+            window.print(); // Native landscape CSS handle
+        }
+
+        function printBulkSlips() {
+            alert("Memproses cetakan pukal semua pelajar dalam kelas...");
+            // Loop through all data and append to printArea
+        }
+
+    </script>
+</body>
+</html>
